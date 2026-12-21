@@ -1,0 +1,31 @@
+{
+  "name": "bot-binance-p2p",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Bot Binance P2P: repricing, sincronización de órdenes y automatización bancaria",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "start": "tsx src/index.ts",
+    "mercado": "tsx src/cli/mercado.ts",
+    "ordenes": "tsx src/cli/ordenes.ts",
+    "db:migrar": "tsx src/db/migrate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "pg": "^8.13.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.6",
+    "@types/pg": "^8.11.10",
+    "tsx": "^4.19.2",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.5"
+  }
+}

@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel Bot P2P</title>
+<style>
+  :root {
+    --fondo: #f6f7f9; --tarjeta: #ffffff; --borde: #e3e6ea; --texto: #1c2430; --suave: #667085;
+    --verde: #12805c; --verde-bg: #e6f4ee; --ambar: #a15c00; --ambar-bg: #fdf1dc;
+    --rojo: #b42318; --rojo-bg: #fdecea; --azul: #2457c5; --gris-linea: #98a2b3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fondo: #0f1318; --tarjeta: #171c23; --borde: #2a313b; --texto: #e6e9ee; --suave: #98a2b3;
+      --verde: #3ccf91; --verde-bg: #12302a; --ambar: #f0b351; --ambar-bg: #33270f;
+      --rojo: #f97066; --rojo-bg: #3a1714; --azul: #7aa2ff; --gris-linea: #667085;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 18px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  .sub { color: var(--suave); font-size: 13px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+          font-size: 12.5px; font-weight: 600; }
+  .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .ok { color: var(--verde); background: var(--verde-bg); }
+  .warn { color: var(--ambar); background: var(--ambar-bg); }
+  .err { color: var(--rojo); background: var(--rojo-bg); }
+  .grid { display: grid; gap: 14px; }
+  .g2 { grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
+  .card { background: var(--tarjeta); border: 1px solid var(--borde); border-radius: 12px; padding: 16px; min-width: 0; }
+  .precio { font-size: 34px; font-weight: 700; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+  .fila { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dashed var(--borde); }
+  .fila:last-child { border-bottom: 0; }
+  .fila span:first-child { color: var(--suave); }
+  .num { font-variant-numeric: tabular-nums; }
+  .motivo { margin-top: 10px; font-size: 13px; color: var(--suave); }
+  .tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tabla th, .tabla td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--borde); white-space: nowrap; }
+  .tabla th { color: var(--suave); font-weight: 600; }
+  .tabla td.num, .tabla th.num { text-align: right; }
+  .tabla tr.ignorado td { color: var(--suave); opacity: .6; }
+  .tabla tr.tu td { font-weight: 700; }
+  .desliza { overflow-x: auto; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--fondo); border: 1px solid var(--borde); }
+  svg text { fill: var(--suave); font-size: 11px; }
+  .leyenda { display: flex; gap: 14px; font-size: 12px; color: var(--suave); margin-top: 6px; flex-wrap: wrap; }
+  .leyenda i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+  .vacio { color: var(--suave); padding: 12px 0; }
+  .aviso { margin-bottom: 14px; }
+  section { margin-top: 14px; }
+  .controles { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .modo { font-size: 22px; font-weight: 800; letter-spacing: .5px; }
+  .modo.sim { color: var(--azul); }
+  .modo.real { color: var(--rojo); }
+  .botones { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn { font: inherit; font-weight: 600; padding: 9px 14px; border-radius: 9px; border: 1px solid var(--borde);
+         background: var(--fondo); color: var(--texto); cursor: pointer; }
+  .btn:hover { border-color: var(--suave); }
+  .btn.peligro { background: var(--rojo); color: #fff; border-color: var(--rojo); }
+  .btn.exito { background: var(--verde); color: #fff; border-color: var(--verde); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .interruptor { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .interruptor input { width: 18px; height: 18px; accent-color: var(--verde); cursor: pointer; }
+  #mensaje .card { margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Panel Bot P2P <span class="sub" id="par"></span></h1>
+    <span id="estado" class="pill warn">Cargando…</span>
+    <span class="sub">Se actualiza cada 5 s · nunca mueve dinero</span>
+  </header>
+
+  <div class="card controles">
+    <div>
+      <div class="sub">Modo del repricing</div>
+      <div id="modo" class="modo">—</div>
+      <div class="sub" id="modo-ayuda"></div>
+    </div>
+    <div class="botones">
+      <button id="btn-modo" class="btn">—</button>
+      <button id="btn-pausa" class="btn peligro">Pausa de emergencia</button>
+    </div>
+  </div>
+  <div id="mensaje"></div>
+
+  <div id="aviso"></div>
+
+  <div class="grid g2">
+    <div class="card" id="card-SELL"></div>
+    <div class="card" id="card-BUY"></div>
+  </div>
+
+  <section class="card">
+    <h2>Mis anuncios en Binance</h2>
+    <div class="desliza" id="mis-anuncios"></div>
+  </section>
+
+  <section class="grid g2">
+    <div class="card"><h2>Venta · últimas 2 horas</h2><div id="graf-SELL"></div></div>
+    <div class="card"><h2>Compra · últimas 2 horas</h2><div id="graf-BUY"></div></div>
+  </section>
+
+  <section class="grid g2">
+    <div class="card"><h2>Competencia de tu anuncio de VENTA</h2><div class="desliza" id="comp-SELL"></div></div>
+    <div class="card"><h2>Competencia de tu anuncio de COMPRA</h2><div class="desliza" id="comp-BUY"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Cambios de precio</h2>
+    <div class="desliza" id="cambios"></div>
+  </section>
+
+  <section class="grid g2">
+    <div class="card"><h2>¿Está funcionando?</h2><div id="salud"></div></div>
+    <div class="card"><h2>Mis órdenes</h2><div class="desliza" id="ordenes"></div></div>
+  </section>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = (n, d = 2) => n == null ? '—' : Number(n).toLocaleString('es-VE', { minimumFractionDigits: d, maximumFractionDigits: 3 });
+const hace = (iso) => {
+  if (!iso) return 'nunca';
+  const s = Math.max(0, Math.round((Date.now() - new Date(iso)) / 1000));
+  return s < 60 ? `hace ${s} s` : s < 3600 ? `hace ${Math.round(s / 60)} min` : `hace ${Math.round(s / 3600)} h`;
+};
+const NOMBRE = { SELL: 'VENTA', BUY: 'COMPRA' };
+
+function puesto(lado, sugerido, anuncios, cfg) {
+  if (sugerido == null || !anuncios) return null;
+  const yo = (cfg.miApodo || '').trim().toLowerCase();
+  const rivales = anuncios.filter((a) => a.montoMaximo >= cfg.competidorMontoMinimo && a.apodo.trim().toLowerCase() !== yo);
+  const mejores = rivales.filter((a) => lado === 'SELL' ? a.precio < sugerido : a.precio > sugerido).length;
+  return mejores + 1;
+}
+
+function tarjeta(lado, d) {
+  const lista = d.sugerencias.filter((s) => s.lado === lado);
+  const s = lista[lista.length - 1];
+  const cfg = d.config;
+  const tope = lado === 'SELL' ? cfg.ventaMinimo : cfg.compraMaximo;
+  const el = $('card-' + lado);
+  if (!s) { el.innerHTML = `<h2>Anuncio de ${NOMBRE[lado]}</h2><div class="vacio">Aún no hay datos. Espera el primer ciclo.</div>`; return; }
+  const p = puesto(lado, s.sugerido, d.competencia[lado]?.anuncios, cfg);
+  const estado = s.sugerido == null ? '<span class="pill err">Sin precio</span>'
+    : s.tope ? '<span class="pill warn">Limitado por tu tope</span>' : '<span class="pill ok">Primer puesto</span>';
+  el.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">Anuncio de ${NOMBRE[lado]}</h2>${estado}
+    </div>
+    <div class="sub" style="margin-top:8px">Precio que pondría el bot</div>
+    <div class="precio">${fmt(s.sugerido)} <span class="sub">${esc(cfg.fiat)}</span></div>
+    <div style="margin-top:8px">
+      <div class="fila"><span>Puesto en que quedarías</span><b class="num">${p ? '#' + p : '—'}</b></div>
+      <div class="fila"><span>Mejor competidor</span><span class="num">${fmt(s.mejor)} · ${esc(s.apodo ?? '—')}</span></div>
+      <div class="fila"><span>${lado === 'SELL' ? 'Tu precio mínimo' : 'Tu precio máximo'}</span><span class="num">${fmt(tope)}</span></div>
+      <div class="fila"><span>Actualizado</span><span>${hace(s.en)}</span></div>
+    </div>
+    <div class="motivo">${esc(s.motivo)}</div>`;
+}
+
+function grafico(lado, d) {
+  const datos = d.sugerencias.filter((s) => s.lado === lado && s.mejor != null);
+  const el = $('graf-' + lado);
+  if (datos.length < 2) { el.innerHTML = '<div class="vacio">Se necesitan al menos 2 ciclos para dibujar el gráfico.</div>'; return; }
+  const tope = lado === 'SELL' ? d.config.ventaMinimo : d.config.compraMaximo;
+  const W = 520, H = 190, L = 52, R = 10, T = 10, B = 24;
+  const xs = datos.map((s) => new Date(s.en).getTime());
+  const vals = datos.flatMap((s) => [s.mejor, s.sugerido]).filter((v) => v != null);
+  if (tope != null) vals.push(tope);
+  let min = Math.min(...vals), max = Math.max(...vals);
+  if (max - min < 1) { min -= 0.5; max += 0.5; }
+  const pad = (max - min) * 0.08; min -= pad; max += pad;
+  const x0 = xs[0], x1 = xs[xs.length - 1] || x0 + 1;
+  const X = (t) => L + (W - L - R) * ((t - x0) / Math.max(1, x1 - x0));
+  const Y = (v) => T + (H - T - B) * (1 - (v - min) / (max - min));
+  const linea = (k) => datos.filter((s) => s[k] != null).map((s, i) => `${i ? 'L' : 'M'}${X(new Date(s.en).getTime()).toFixed(1)},${Y(s[k]).toFixed(1)}`).join('');
+  const ticks = [0, 0.5, 1].map((f) => min + (max - min) * f);
+  const hora = (t) => new Date(t).toLocaleTimeString('es-VE', { hour: '2-digit', minute: '2-digit' });
+  el.innerHTML = `
+    <svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Precio sugerido frente al mejor competidor">
+      ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--borde)"/><text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join('')}
+      ${tope != null ? `<line x1="${L}" x2="${W - R}" y1="${Y(tope)}" y2="${Y(tope)}" stroke="var(--ambar)" stroke-dasharray="5 4"/>` : ''}
+      <path d="${linea('mejor')}" fill="none" stroke="var(--gris-linea)" stroke-width="2"/>
+      <path d="${linea('sugerido')}" fill="none" stroke="var(--azul)" stroke-width="2.5"/>
+      <text x="${L}" y="${H - 6}">${hora(x0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${hora(x1)}</text>
+    </svg>
+    <div class="leyenda"><span><i style="background:var(--azul)"></i>Precio del bot</span>
+      <span><i style="background:var(--gris-linea)"></i>Mejor competidor</span>
+      ${tope != null ? `<span><i style="background:var(--ambar)"></i>Tu tope</span>` : ''}</div>`;
+}
+
+function competencia(lado, d) {
+  const c = d.competencia[lado];
+  const el = $('comp-' + lado);
+  if (!c) { el.innerHTML = '<div class="vacio">Sin datos todavía.</div>'; return; }
+  const cfg = d.config, yo = (cfg.miApodo || '').trim().toLowerCase();
+  el.innerHTML = `<div class="sub" style="margin-bottom:6px">Foto del mercado ${hace(c.en)} · grises = ignorados por monto máximo menor a ${fmt(cfg.competidorMontoMinimo, 0)} ${esc(cfg.fiat)}</div>
+    <table class="tabla"><thead><tr><th>#</th><th>Comerciante</th><th class="num">Precio</th><th class="num">Mín</th><th class="num">Máx</th><th class="num">Órd./mes</th></tr></thead><tbody>
+    ${c.anuncios.map((a, i) => {
+      const tu = a.apodo.trim().toLowerCase() === yo;
+      const ign = a.montoMaximo < cfg.competidorMontoMinimo;
+      return `<tr class="${tu ? 'tu' : ign ? 'ignorado' : ''}"><td>${i + 1}</td><td>${esc(a.apodo)} ${tu ? '<span class="tag">tú</span>' : ign ? '<span class="tag">pequeño</span>' : ''}</td>
+        <td class="num">${fmt(a.precio)}</td><td class="num">${fmt(a.montoMinimo, 0)}</td><td class="num">${fmt(a.montoMaximo, 0)}</td><td class="num">${a.ordenesMes}</td></tr>`;
+    }).join('')}</tbody></table>`;
+}
+
+function salud(d) {
+  const t = d.salud, cfg = d.config;
+  const filas = Object.entries(t).map(([nombre, s]) => {
+    const err = s.ultimoError && (!s.ultimoExito || s.ultimoError.en > s.ultimoExito);
+    const pill = err ? '<span class="pill err">Con error</span>' : s.ultimoExito ? '<span class="pill ok">OK</span>' : '<span class="pill warn">Esperando</span>';
+    const titulo = { mercado: 'Lectura del mercado', ordenes: 'Sincronizar órdenes', repricing: 'Repricing de mis anuncios' }[nombre] || nombre;
+    return `<div class="fila"><span>${titulo}</span><span>${pill}</span></div>
+      <div class="fila"><span>Último ciclo correcto</span><span>${hace(s.ultimoExito)}${s.duracionMs != null ? ` · tardó ${(s.duracionMs / 1000).toFixed(1)} s` : ''}</span></div>
+      ${s.ultimoError ? `<div class="fila"><span>Último error (${hace(s.ultimoError.en)})</span><span style="white-space:normal;text-align:right">${esc(s.ultimoError.mensaje)}</span></div>` : ''}`;
+  }).join('');
+  $('salud').innerHTML = filas + `
+    <div class="fila"><span>Ciclos en la última hora</span><span class="num">${d.contadores.ciclos_hora / 2 | 0}</span></div>
+    <div class="fila"><span>Bot encendido</span><span>${hace(d.iniciadoEn)}</span></div>
+    <div class="fila"><span>Métodos de pago vigilados</span><span>${esc(cfg.metodosPago.join(', ') || 'todos')}</span></div>
+    <div class="fila"><span>Tu apodo</span><span>${esc(cfg.miApodo || '—')}</span></div>
+    <div class="fila"><span>API Key de Binance</span><span>${cfg.apiKey ? '<span class="pill ok">Configurada</span>' : '<span class="pill warn">No configurada</span>'}</span></div>`;
+}
+
+function ordenes(d) {
+  const el = $('ordenes');
+  if (!d.config.apiKey) { el.innerHTML = '<div class="vacio">Añade tu API Key en el archivo .env para ver aquí tus órdenes.</div>'; return; }
+  if (!d.ordenes.length) { el.innerHTML = '<div class="vacio">No hay órdenes en las últimas 24 horas.</div>'; return; }
+  el.innerHTML = `<table class="tabla"><thead><tr><th>Hora</th><th>Tipo</th><th class="num">USDT</th><th class="num">Precio</th><th class="num">Total</th><th>Estado</th><th>Contraparte</th></tr></thead><tbody>
+    ${d.ordenes.map((o) => `<tr><td>${new Date(o.en).toLocaleTimeString('es-VE')}</td><td>${o.tipo === 'SELL' ? 'Venta' : 'Compra'}</td>
+      <td class="num">${fmt(o.usdt)}</td><td class="num">${fmt(o.precio)}</td><td class="num">${fmt(o.ves)}</td><td>${esc(o.estado)}</td><td>${esc(o.contraparte)}</td></tr>`).join('')}
+    </tbody></table>`;
+}
+
+let ultimo = null;
+
+async function enviar(orden) {
+  try {
+    const r = await fetch('/api/control', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Panel': '1' }, body: JSON.stringify(orden) });
+    const d = await r.json();
+    mostrarMensaje(d.error ? 'err' : 'ok', d.error || d.mensaje);
+  } catch (e) {
+    mostrarMensaje('err', 'No se pudo contactar con el bot');
+  }
+  actualizar();
+}
+
+function mostrarMensaje(tipo, texto) {
+  $('mensaje').innerHTML = `<div class="card"><span class="pill ${tipo}">${tipo === 'ok' ? 'Hecho' : 'Error'}</span> ${esc(texto)}</div>`;
+  clearTimeout(mostrarMensaje.t);
+  mostrarMensaje.t = setTimeout(() => { $('mensaje').innerHTML = ''; }, 8000);
+}
+
+$('btn-modo').onclick = () => {
+  if (!ultimo) return;
+  if (ultimo.control.modo === 'REAL') return enviar({ accion: 'modo', modo: 'SIMULACION' });
+  const ok = confirm('MODO REAL: el bot cambiará de verdad el precio de los anuncios que tengan el "Automático" encendido, dentro de tus límites.\n\n¿Activar el modo REAL?');
+  if (ok) enviar({ accion: 'modo', modo: 'REAL' });
+};
+$('btn-pausa').onclick = () => {
+  if (!ultimo) return;
+  if (ultimo.control.pausa) return enviar({ accion: 'reanudar' });
+  const real = ultimo.control.modo === 'REAL';
+  if (confirm(real ? 'Se pondrán FUERA DE LÍNEA todos tus anuncios y el bot dejará de cambiar precios. ¿Continuar?' : 'El bot dejará de cambiar precios. ¿Continuar?')) {
+    enviar({ accion: 'pausa' });
+  }
+};
+
+function controles(d) {
+  const c = d.control, real = c.modo === 'REAL';
+  $('modo').className = 'modo ' + (real ? 'real' : 'sim');
+  $('modo').textContent = (real ? 'REAL' : 'SIMULACIÓN') + (c.pausa ? ' · PAUSADO' : '');
+  $('modo-ayuda').textContent = c.pausa ? 'El bot no cambia ningún precio hasta que pulses Reanudar.'
+    : real ? 'Cambia de verdad los precios de los anuncios con Automático encendido.'
+    : 'Solo registra lo que haría. No cambia nada en Binance.';
+  $('btn-modo').textContent = real ? 'Volver a simulación' : 'Activar modo REAL';
+  $('btn-modo').className = 'btn' + (real ? '' : ' exito');
+  $('btn-modo').disabled = !d.config.apiKey && !real;
+  $('btn-pausa').textContent = c.pausa ? 'Reanudar' : 'Pausa de emergencia';
+  $('btn-pausa').className = 'btn ' + (c.pausa ? 'exito' : 'peligro');
+}
+
+function misAnuncios(d) {
+  const el = $('mis-anuncios');
+  if (!d.config.apiKey) {
+    el.innerHTML = '<div class="vacio">Añade tu API Key en el archivo .env para que el bot vea y ajuste tus anuncios.</div>';
+    return;
+  }
+  const m = d.misAnuncios;
+  if (!m.en) { el.innerHTML = '<div class="vacio">Leyendo tus anuncios…</div>'; return; }
+  if (!m.anuncios.length) { el.innerHTML = `<div class="vacio">No tienes anuncios de ${esc(d.config.activo)}/${esc(d.config.fiat)}.</div>`; return; }
+  el.innerHTML = `<div class="sub" style="margin-bottom:6px">Leídos ${hace(m.en)}</div>
+    <table class="tabla"><thead><tr><th>Tipo</th><th>Anuncio</th><th>Estado</th><th class="num">Precio actual</th><th class="num">Precio del bot</th><th class="num">Disponible</th><th>Automático</th><th>Qué hace el bot</th></tr></thead><tbody>
+    ${m.anuncios.map((a) => `<tr>
+      <td>${a.lado === 'SELL' ? 'Venta' : 'Compra'}</td>
+      <td title="${esc(a.numero)}">…${esc(a.numero.slice(-6))}</td>
+      <td>${a.enLinea ? '<span class="pill ok">En línea</span>' : '<span class="pill warn">Fuera</span>'}</td>
+      <td class="num">${fmt(a.precioActual)}</td><td class="num">${fmt(a.precioSugerido)}</td>
+      <td class="num">${a.disponible == null ? '—' : fmt(a.disponible)}</td>
+      <td><label class="interruptor"><input type="checkbox" data-num="${esc(a.numero)}" ${a.auto ? 'checked' : ''}> ${a.auto ? 'Sí' : 'No'}</label></td>
+      <td style="white-space:normal">${esc(a.decision)}</td></tr>`).join('')}
+    </tbody></table>`;
+  el.querySelectorAll('input[data-num]').forEach((i) => {
+    i.onchange = () => enviar({ accion: 'auto', numero: i.dataset.num, activo: i.checked });
+  });
+}
+
+function cambios(d) {
+  const el = $('cambios');
+  if (!d.cambios.length) {
+    el.innerHTML = '<div class="vacio">Todavía no hay cambios. Aparecerán cuando un anuncio tenga el Automático encendido y el precio deba moverse.</div>';
+    return;
+  }
+  const pill = { SIMULADO: '<span class="pill warn">Simulado</span>', OK: '<span class="pill ok">Real · OK</span>', ERROR: '<span class="pill err">Error</span>' };
+  el.innerHTML = `<table class="tabla"><thead><tr><th>Hora</th><th>Tipo</th><th>Anuncio</th><th class="num">Antes</th><th class="num">Después</th><th>Resultado</th><th>Detalle</th></tr></thead><tbody>
+    ${d.cambios.map((c) => `<tr><td>${new Date(c.en).toLocaleTimeString('es-VE')}</td><td>${c.lado === 'SELL' ? 'Venta' : 'Compra'}</td>
+      <td>…${esc(c.numero.slice(-6))}</td><td class="num">${fmt(c.anterior)}</td><td class="num">${fmt(c.nuevo)}</td>
+      <td>${pill[c.resultado] || esc(c.resultado)}</td><td style="white-space:normal">${esc(c.error || c.motivo)}</td></tr>`).join('')}
+    </tbody></table>`;
+}
+
+async function actualizar() {
+  try {
+    const r = await fetch('/api/estado', { cache: 'no-store' });
+    const d = await r.json();
+    if (d.error) throw new Error(d.error);
+    $('par').textContent = `· ${d.config.activo}/${d.config.fiat}`;
+    const m = d.salud.mercado;
+    const fresco = m?.ultimoExito && Date.now() - new Date(m.ultimoExito) < (d.config.intervaloSeg * 1000 + 90_000);
+    const conError = m?.ultimoError && (!m.ultimoExito || m.ultimoError.en > m.ultimoExito);
+    $('estado').className = 'pill ' + (conError ? 'err' : fresco ? 'ok' : 'warn');
+    $('estado').textContent = conError ? 'Con errores' : fresco ? 'Funcionando' : 'Esperando datos';
+    $('aviso').innerHTML = (d.config.ventaMinimo == null || d.config.compraMaximo == null)
+      ? '<div class="card aviso"><span class="pill warn">Atención</span> Falta VENTA_PRECIO_MINIMO o COMPRA_PRECIO_MAXIMO en el archivo .env.</div>' : '';
+    ultimo = d;
+    for (const lado of ['SELL', 'BUY']) { tarjeta(lado, d); grafico(lado, d); competencia(lado, d); }
+    controles(d);
+    // No redibujar la tabla mientras se pulsa un interruptor
+    if (!document.activeElement?.matches?.('input[data-num]')) misAnuncios(d);
+    cambios(d); salud(d); ordenes(d);
+  } catch (e) {
+    $('estado').className = 'pill err';
+    $('estado').textContent = 'Bot apagado o sin conexión';
+  }
+}
+actualizar();
+setInterval(actualizar, 5000);
+</script>
+</body>
+</html>
